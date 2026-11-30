@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}心迹回声{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo/favicon.png') }}">
+  <script>
+    (() => {
+      let theme = 'light';
+      try {
+        if (localStorage.getItem('xinji-theme') === 'dark') theme = 'dark';
+      } catch (error) { /* 存储不可用时仍使用默认浅色。 */ }
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <script>
+    /* 背景音乐在 head 阶段就开始拉取，不等 body 解析完，减少换页后的等待 */
+    (() => {
+      const audio = document.createElement('audio');
+      audio.id = 'siteBgm';
+      audio.src = "{{ url_for('static', filename='music/背景音乐.mp3') }}";
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.muted = true;
+      audio.hidden = true;
+      audio.setAttribute('playsinline', '');
+      document.documentElement.appendChild(audio);
+      /* 静音先跑起来，能播就提前把解码器热好，不能播也不影响后续点击出声 */
+      const attempt = audio.play();
+      if (attempt && attempt.catch) attempt.catch(() => {});
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ asset_url('css/styles.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header>
+    <div class="header-brand">
+      <div class="brand-audio" id="brandAudio" data-bgm="off">
+        <a class="brand-audio-logo" href="/" aria-label="返回首页" title="返回首页">
+          <img src="{{ url_for('static', filename='img/logo/logo.png') }}" alt="心迹回声">
+        </a>
+        <button type="button" class="brand-audio-toggle" id="bgmToggle" aria-pressed="false" aria-label="开启背景音乐" title="开启背景音乐">
+          <svg class="bgm-icon-note" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.5 17.5V6.2l9.5-1.9v11.3"/>
+            <circle cx="6.9" cy="17.5" r="2.6"/>
+            <circle cx="16.4" cy="15.6" r="2.6"/>
+          </svg>
+          <svg class="bgm-icon-mute" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.5 17.5V6.2l9.5-1.9v11.3"/>
+            <circle cx="6.9" cy="17.5" r="2.6"/>
+            <circle cx="16.4" cy="15.6" r="2.6"/>
+            <path d="M4.2 4.2 19.8 19.8"/>
+          </svg>
+        </button>
+        <div class="brand-audio-volume">
+          <input type="range" id="bgmVolume" min="0" max="100" step="1" value="28" aria-label="背景音乐音量">
+        </div>
+      </div>
+      <div class="brand">
+        <span class="logo">心迹回声</span>
+        <span class="sub">聆听世界人生的转折故事</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <nav aria-label="主导航">
+        <a href="/" class="{% if active=='home' %}active{% endif %}">首页</a>
+        <a href="/map" class="{% if active=='map' %}active{% endif %}">人生地图</a>
+        <a href="/globe" class="{% if active=='globe' %}active{% endif %}">3D 地图</a>
+        <a href="/dialogue" class="{% if active=='dialogue' %}active{% endif %}">心声对话</a>
+        <a href="/research" class="{% if active=='research' %}active{% endif %}">调研看板</a>
+        <a href="/stories" class="{% if active=='stories' %}active{% endif %}">故事库</a>
+        <a href="/contribute" class="{% if active=='contribute' %}active{% endif %}">投稿入口</a>
+      </nav>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换至深色模式" title="切换至深色模式">
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></svg>
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+        <span class="theme-toggle-text">深色</span>
+      </button>
+    </div>
+  </header>
+  <script src="{{ asset_url('js/site-audio.js') }}"></script>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-stack" role="status">
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+  {% block scripts %}{% endblock %}
+  <script>
+    (() => {
+      const button = document.getElementById('themeToggle');
+      const label = button.querySelector('.theme-toggle-text');
+      const render = () => {
+        const target = document.documentElement.dataset.theme === 'dark' ? '浅色' : '深色';
+        label.textContent = target;
+        button.setAttribute('aria-label', `切换至${target}模式`);
+        button.title = `切换至${target}模式`;
+      };
+      button.addEventListener('click', () => {
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        try { localStorage.setItem('xinji-theme', theme); } catch (error) { /* 当前页切换不受影响。 */ }
+        render();
+        window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

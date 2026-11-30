@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 人生地图{% endblock %}
+{% block head %}{% endblock %}
+{% block content %}
+<div id="map" role="application" aria-label="世界人生轨迹地图"></div>
+<canvas id="flowCanvas" aria-hidden="true"></canvas>
+<canvas id="flowActive" aria-hidden="true"></canvas>
+<div class="map-traveler" id="traveler" aria-hidden="true">
+  <svg viewBox="0 0 34 48">
+    <circle cx="17" cy="7" r="4"></circle>
+    <path class="traveler-body" d="M17 12v17M17 17l-7 7M17 17l7 7"></path>
+    <path class="traveler-leg leg-a" d="M17 29l-6 13"></path>
+    <path class="traveler-leg leg-b" d="M17 29l6 13"></path>
+  </svg>
+</div>
+<div class="map-credit" id="mapCredit" aria-hidden="true">心迹舆图跋 · 山川有迹，心声可闻</div>
+
+<aside class="map-dock" id="mapPanel" aria-label="人物与故事面板">
+  <button type="button" class="map-panel-toggle" id="toggleMapPanel" aria-label="收起人物面板" aria-expanded="true" title="收起人物面板">
+    <svg class="icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    <svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+  </button>
+  <div class="map-dock-title">
+    <div>
+      <span class="map-eyebrow">人生地图</span>
+      <h1>人物库<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="操作说明">i</button><span class="info-tip-bubble" role="tooltip">点开地图上的节点，可以读这一站的故事。</span></span></h1>
+    </div>
+    <span class="map-count" id="mapCount">0 段人生</span>
+  </div>
+
+  <label class="map-search">
+    <span>搜索人物</span>
+    <input id="characterSearch" type="search" placeholder="姓名 / 身份 / 关键词" autocomplete="off">
+  </label>
+
+  <div id="chips" class="character-list"></div>
+  <div class="map-quick">
+    <button type="button" class="overview-btn" id="toggleAllRoutes" aria-pressed="false" title="切换全部路线与节点">全部路线<span class="scope-dot" aria-hidden="true"></span></button>
+    <button type="button" class="overview-btn" id="resetMap">回到全览 <span>↗</span></button>
+  </div>
+
+  <section class="map-detail" id="detail" aria-live="polite">
+    <div class="detail-header">
+      <button type="button" class="close" id="closeDetail" aria-label="返回人物库">×</button>
+      <div class="detail-kicker"><span id="dColor"></span>人物简介</div>
+      <h2 id="dName"></h2>
+      <div class="role" id="dRole"></div>
+      <div class="summary" id="dSummary"></div>
+      <div class="detail-stats" id="dStats"></div>
+    </div>
+
+    <div class="detail-tabs" role="tablist" aria-label="人物故事浏览方式">
+      <button type="button" class="active" data-detail-tab="turning" role="tab" aria-selected="true">关键转折 <span id="dTPCount"></span></button>
+      <button type="button" data-detail-tab="timeline" role="tab" aria-selected="false">完整年表 <span id="dTLCount"></span></button>
+    </div>
+
+    <div class="detail-scroll" id="detailScroll">
+      <section class="d-event" id="dEvent" hidden>
+        <div class="d-event-year" id="dEventYear"></div>
+        <h3 id="dEventTitle"></h3>
+        <p id="dEventDesc"></p>
+        <div class="d-event-tags" id="dEventTags"></div>
+      </section>
+      <div class="tp-list" id="dTP" role="tabpanel"></div>
+      <div class="tl-h" id="dTL" role="tabpanel" hidden></div>
+      <div class="detail-source" id="dSource"></div>
+    </div>
+
+    <footer class="detail-footer">
+      <button type="button" class="talk-btn" id="dTalk">与 TA 对话 <span>→</span></button>
+    </footer>
+  </section>
+
+  <section class="map-detail story-panel" id="storyPanel" aria-label="地点故事" aria-live="polite">
+    <div id="storyContent"></div>
+  </section>
+</aside>
+
+<div class="legend">
+  <span class="legend-line"></span><span>人生轨迹</span>
+  <span class="legend-icon low" aria-hidden="true"></span><span>低谷</span>
+  <span class="legend-icon high" aria-hidden="true"></span><span>高光</span>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>window.AMAP_KEY = {{ amap_key|tojson }};</script>
+{% if amap_security_code %}
+<script>
+window._AMapSecurityConfig = {
+  securityJsCode: {{ amap_security_code|tojson }},
+};
+</script>
+{% endif %}
+{% if amap_key %}
+<script src="https://webapi.amap.com/maps?v=2.0&key={{ amap_key|urlencode }}"></script>
+{% endif %}
+<script src="{{ asset_url('js/person-search.js') }}"></script>
+<script src="{{ asset_url('js/map.js') }}"></script>
+{% endblock %}

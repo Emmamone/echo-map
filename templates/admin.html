@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 投稿管理{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div id="admin" class="admin-page">
+  <section class="admin-head">
+    <div>
+      <span class="entry-kicker">内容工作台</span>
+      <h1>投稿管理后台<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="审核流程说明">i</button><span class="info-tip-bubble" role="tooltip">审核流程：待审核 → 通过 → 发布。发布后出现在公开故事库；地图点位需手动录入；请定期导出 CSV 备份。</span></span></h1>
+      <p>当前登录：<b>{{ current_admin }}</b></p>
+    </div>
+    <div class="admin-head-actions">
+      <a href="{{ url_for('contribute_page') }}" class="secondary-btn" target="_blank" rel="noopener">投稿页 ↗</a>
+      <a href="{{ url_for('admin_export') }}" class="secondary-btn">导出 CSV</a>
+      <a href="{{ url_for('admin_password') }}" class="secondary-btn">账号安全</a>
+      <form method="post" action="{{ url_for('admin_logout') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="secondary-btn">退出登录</button>
+      </form>
+    </div>
+  </section>
+
+  <nav class="admin-tabs" aria-label="按投稿状态筛选">
+    {% for key in ['pending', 'approved', 'published', 'rejected', 'all'] %}
+    <a href="{{ url_for('admin_page', status=key, q=keyword or None) }}"
+       class="{% if current_status == key %}active{% endif %}"
+       {% if current_status == key %}aria-current="page"{% endif %}>
+      {{ status_labels.get(key, '全部投稿') }} <span>{{ counts[key] }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <form class="admin-search" method="get" action="{{ url_for('admin_page') }}" role="search">
+    <input type="hidden" name="status" value="{{ current_status }}">
+    <label class="sr-only" for="adminSearch">搜索投稿</label>
+    <input id="adminSearch" type="search" name="q" value="{{ keyword }}"
+           placeholder="搜索姓名、事件、地点、联系方式或投稿编号" autocomplete="off">
+    <button type="submit" class="secondary-btn">搜索</button>
+    {% if keyword %}<a class="search-clear" href="{{ url_for('admin_page', status=current_status) }}">清除</a>{% endif %}
+  </form>
+
+  {% if error %}<div class="form-alert error" role="alert">{{ error }}</div>{% endif %}
+
+  <main class="submission-records">
+    {% for item in records %}
+    <details class="submission-card" id="s-{{ item.id }}" {% if loop.first and not keyword %}open{% endif %}>
+      <summary>
+        <div class="submission-summary">
+          <span class="status-badge {{ item.status }}">{{ status_labels[item.status] }}</span>
+          <div>
+            <h2>{{ item.person_name }} · {{ item.event_title }}</h2>
+            <p>{{ item.event_time }} · {{ item.location }}</p>
+          </div>
+        </div>
+        <span class="edit-hint">核对与编辑</span>
+      </summary>
+
+      <div class="submission-body">
+        <div class="record-meta">
+          <span>投稿编号 <b>{{ item.id }}</b></span>
+          <span>提交于 {{ item.created_at }}</span>
+          <span>更新于 {{ item.updated_at }}</span>
+          {% if item.reviewed_at %}<span>审核于 {{ item.reviewed_at }}</span>{% endif %}
+          {% if item.published_at %}<span>发布于 {{ item.published_at }}</span>{% endif %}
+        </div>
+
+        <div class="record-contact">
+          <span>投稿人：<b>{{ item.contributor_name or '匿名' }}</b></span>
+          <span>联系方式：<b>{{ item.contributor_contact or '未填写' }}</b></span>
+          <span>投稿人状态页：<a href="{{ url_for('contribute_success', submission_id=item.id) }}" target="_blank" rel="noopener">打开 ↗</a></span>
+        </div>
+
+        <section class="curation-section">
+          <div class="curation-title">
+            <span>节点信息（{{ item.nodes|length }} 个）</span>
+            <small>按投稿顺序排列</small>
+          </div>
+          <ol class="node-review-list">
+            {% for node in item.nodes %}
+            <li>
+              <span class="node-review-index">{{ loop.index }}</span>
+              <div>
+                <p class="node-review-meta">{{ node.time }} · {{ node.location }}</p>
+                <p class="node-review-summary">{{ node.summary }}</p>
+              </div>
+            </li>
+            {% endfor %}
+          </ol>
+        </section>
+
+        <form method="post" action="{{ url_for('admin_submission', submission_id=item.id) }}" class="story-form admin-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="return_status" value="{{ current_status }}">
+          <input type="hidden" name="return_q" value="{{ keyword }}">
+          <input type="hidden" name="return_page" value="{{ page }}">
+
+          <div class="form-grid">
+            <label class="field">
+              <span>人物姓名 *</span>
+              <input name="person_name" value="{{ item.person_name }}" required maxlength="80">
+            </label>
+            <label class="field">
+              <span>人生转折事件 *</span>
+              <input name="event_title" value="{{ item.event_title }}" required maxlength="160">
+            </label>
+            <label class="field">
+              <span>发生时间 *</span>
+              <input name="event_time" value="{{ item.event_time }}" required maxlength="100">
+            </label>
+            <label class="field">
+              <span>发生地点 *</span>
+              <input name="location" value="{{ item.location }}" required maxlength="160">
+            </label>
+            <label class="field field-full">
+              <span>故事概要 *</span>
+              <textarea name="summary" required maxlength="5000" rows="7">{{ item.summary }}</textarea>
+            </label>
+            <label class="field field-full">
+              <span>投稿人提供的参考资料</span>
+              <textarea name="source" maxlength="3000" rows="3">{{ item.source }}</textarea>
+            </label>
+          </div>
+
+          <section class="curation-section">
+            <div class="curation-title">
+              <span>编辑整理</span>
+              <small>审核意见会展示给投稿人</small>
+            </div>
+            <div class="form-grid">
+              <label class="field field-full">
+                <span>补充史料与核对记录</span>
+                <textarea name="historical_sources" maxlength="5000" rows="4"
+                          placeholder="记录已核对的史料、出处、页面或编辑说明">{{ item.historical_sources }}</textarea>
+              </label>
+              <label class="field">
+                <span>纬度</span>
+                <input type="number" name="latitude" value="{{ item.latitude }}" min="-90" max="90" step="any" placeholder="如：30.45">
+              </label>
+              <label class="field">
+                <span>经度</span>
+                <input type="number" name="longitude" value="{{ item.longitude }}" min="-180" max="180" step="any" placeholder="如：114.87">
+              </label>
+              <label class="field field-full">
+                <span>内部备注（仅管理员可见）</span>
+                <textarea name="admin_notes" maxlength="3000" rows="3"
+                          placeholder="可记录待核对问题、独白与声音制作进度等">{{ item.admin_notes }}</textarea>
+              </label>
+              <label class="field field-full">
+                <span>审核意见（退回时展示给投稿人）</span>
+                <textarea name="review_note" maxlength="1000" rows="3"
+                          placeholder="如：来源不足，请补充史料链接后重新投稿。">{{ item.review_note }}</textarea>
+              </label>
+            </div>
+          </section>
+
+          <div class="admin-actions">
+            <button type="submit" name="action" value="save" class="secondary-btn">保存编辑</button>
+            {% if item.status in ['pending', 'rejected'] %}
+            <button type="submit" name="action" value="approve" class="primary-btn">保存并通过审核</button>
+            {% endif %}
+            {% if item.status in ['pending', 'approved'] %}
+            <button type="submit" name="action" value="reject" class="danger-btn">退回投稿</button>
+            {% endif %}
+            {% if item.status == 'approved' %}
+            <button type="submit" name="action" value="publish" class="primary-btn">发布到故事库</button>
+            {% endif %}
+            {% if item.status == 'published' %}
+            <button type="submit" name="action" value="unpublish" class="secondary-btn">撤回发布</button>
+            {% endif %}
+          </div>
+        </form>
+
+        <form method="post" action="{{ url_for('admin_delete_submission', submission_id=item.id) }}"
+              class="delete-form" onsubmit="return confirm('确定永久删除这条投稿？此操作不可恢复。');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="link-danger">永久删除这条投稿</button>
+        </form>
+      </div>
+    </details>
+    {% else %}
+    <div class="admin-empty">
+      <span>✓</span>
+      <h2>{% if keyword %}没有匹配的投稿{% else %}还没有投稿{% endif %}</h2>
+      {% if keyword %}
+      <a class="secondary-btn" href="{{ url_for('admin_page', status=current_status) }}">清除搜索</a>
+      {% else %}
+      <a class="secondary-btn" href="{{ url_for('contribute_page') }}" target="_blank" rel="noopener">打开投稿页</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </main>
+
+  {% if total_pages > 1 %}
+  <nav class="pagination" aria-label="投稿分页">
+    {% if page > 1 %}
+    <a href="{{ url_for('admin_page', status=current_status, q=keyword, page=page-1) }}">← 上一页</a>
+    {% else %}
+    <span class="disabled">← 上一页</span>
+    {% endif %}
+    <span class="page-info">第 {{ page }} / {{ total_pages }} 页 · 共 {{ total }} 条</span>
+    {% if page < total_pages %}
+    <a href="{{ url_for('admin_page', status=current_status, q=keyword, page=page+1) }}">下一页 →</a>
+    {% else %}
+    <span class="disabled">下一页 →</span>
+    {% endif %}
+  </nav>
+  {% else %}
+  <p class="admin-total">共 {{ total }} 条投稿</p>
+  {% endif %}
+</div>
+{% endblock %}

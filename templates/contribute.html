@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 投稿入口{% endblock %}
+{% block content %}
+{% macro node_card(node, index) %}
+<div class="node-item" data-node>
+  <span class="node-dot" data-node-index>{{ index }}</span>
+  <div class="node-body">
+    <div class="node-body-head">
+      <span class="node-kicker" data-node-kicker>{% if index == 1 %}起点{% else %}节点 {{ index }}{% endif %}</span>
+      <button type="button" class="node-remove" data-node-remove {% if index <= 2 %}hidden{% endif %}>移除</button>
+    </div>
+    <div class="node-grid">
+      <label class="field" data-required>
+        <span>发生时间 *</span>
+        <input name="node_time" value="{{ node.time }}" maxlength="100" autocomplete="off"
+               aria-required="true" placeholder="如：1082 年，或元丰五年">
+        <span class="field-error" data-error></span>
+      </label>
+      <label class="field" data-required>
+        <span>发生地点 *</span>
+        <input name="node_location" value="{{ node.location }}" maxlength="160" autocomplete="off"
+               aria-required="true" placeholder="如：黄州（今湖北黄冈）">
+        <span class="field-error" data-error></span>
+      </label>
+      <label class="field field-full" data-required>
+        <span>这里发生了什么 *</span>
+        <textarea name="node_summary" maxlength="5000" rows="3" aria-required="true"
+                  placeholder="处境、选择、改变，两三句就够">{{ node.summary }}</textarea>
+        <small class="field-hint"><span data-counter>0/10 字</span></small>
+        <span class="field-error" data-error></span>
+      </label>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+<div id="contribute" class="form-page">
+  <section class="form-hero">
+    <div class="hero-copy">
+      <h1>把一个人最重要的两段路，画进地图</h1>
+      {% if stats.is_enough %}
+      <p class="hero-proof">已收录 <b>{{ stats.people }}</b> 位人物 · <b>{{ '{:,}'.format(stats.nodes) }}</b> 个人生节点</p>
+      {% else %}
+      <p class="hero-proof">苏轼、杜甫、玄奘的人生地图已上线</p>
+      {% endif %}
+    </div>
+    <figure class="hero-preview">
+      <span class="preview-label">示例 · 人生足迹</span>
+      <svg viewBox="0 0 260 132" role="img" aria-label="示例路径：汴京 1079 到黄州 1082">
+        <path class="preview-arc" d="M32 94 C 78 18 172 16 226 52"></path>
+        <circle class="preview-dot is-start" cx="32" cy="94" r="6"></circle>
+        <circle class="preview-dot" cx="226" cy="52" r="6"></circle>
+        <text class="preview-time" x="32" y="120" text-anchor="middle">汴京 · 1079</text>
+        <text class="preview-time" x="226" y="32" text-anchor="middle">黄州 · 1082</text>
+      </svg>
+    </figure>
+  </section>
+
+  <div class="submission-layout">
+    <section class="submission-form-card">
+      <div class="form-card-head">
+        <div>
+          <span class="form-step">投稿表单</span>
+          <h2>人物与人生节点</h2>
+        </div>
+        <span class="required-note">* 为必填项</span>
+      </div>
+
+      {% if error %}<div class="form-alert error" role="alert">{{ error }}</div>{% endif %}
+      <div class="form-alert error" id="clientError" role="alert" hidden></div>
+
+      <form method="post" action="{{ url_for('contribute_page') }}" class="story-form" id="storyForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+          <label class="field" data-required>
+            <span>人物姓名 *</span>
+            <input name="person_name" value="{{ form.person_name }}" maxlength="80" autocomplete="off"
+                   aria-required="true" placeholder="如：苏轼">
+            <span class="field-error" data-error></span>
+          </label>
+          <label class="field" data-required>
+            <span>这次转折叫什么 *<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="字段说明">i</button><span class="info-tip-bubble" role="tooltip">会作为地图卡片和故事库里的标题。</span></span></span>
+            <input name="event_title" value="{{ form.event_title }}" maxlength="160" autocomplete="off"
+                   aria-required="true" placeholder="如：乌台诗案与黄州岁月">
+            <span class="field-error" data-error></span>
+          </label>
+        </div>
+
+        <section class="node-section" aria-labelledby="nodeSectionTitle">
+          <div class="node-section-head">
+            <div>
+              <span class="node-section-title" id="nodeSectionTitle">人生节点（至少 2 个）*<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="节点说明">i</button><span class="info-tip-bubble" role="tooltip">两个节点才能在地图上连成一条路线。</span></span></span>
+            </div>
+            <span class="node-count" id="nodeCount">{{ nodes|length }} 个节点</span>
+          </div>
+
+          <div class="node-list" id="nodeList">
+            {% for node in nodes %}{{ node_card(node, loop.index) }}{% endfor %}
+            <button type="button" class="node-add" id="nodeAdd">
+              <span class="node-add-dot" aria-hidden="true">+</span>
+              <span class="node-add-text">
+                <b id="nodeAddTitle">再加一个节点</b>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <details class="optional-panel" {% if form.source or form.contributor_name or form.contributor_contact %}open{% endif %}>
+          <summary>
+            <span class="optional-title">补充资料（选填）</span>
+          </summary>
+          <div class="form-grid optional-grid">
+            <label class="field field-full">
+              <span>参考资料或来源链接</span>
+              <textarea name="source" maxlength="3000" rows="3"
+                        placeholder="可填写书籍、文章、档案名称，或一个或多个网页链接">{{ form.source }}</textarea>
+            </label>
+
+            <label class="field">
+              <span>你的称呼</span>
+              <input name="contributor_name" value="{{ form.contributor_name }}" maxlength="60"
+                     autocomplete="name" placeholder="如：刘同学 / 匿名">
+            </label>
+            <label class="field">
+              <span>联系方式</span>
+              <input name="contributor_contact" value="{{ form.contributor_contact }}" maxlength="120"
+                     autocomplete="email" placeholder="邮箱 / 微信 / 手机，便于核对时联系">
+              <small>仅管理员可见，不会公开展示。</small>
+            </label>
+
+            <div class="hp-field" aria-hidden="true">
+              <label>
+                <span>网站</span>
+                <input name="website" tabindex="-1" autocomplete="off">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <p class="form-privacy">提交后会生成投稿编号，可凭编号查询进度。</p>
+
+        <div class="form-actions">
+          <div class="form-actions-row">
+            <label class="consent">
+              <input type="checkbox" name="consent" value="1" {% if consent %}checked{% endif %} aria-required="true">
+              <span>我同意投稿用于审核、编辑与公开展示，且不包含他人隐私或侵权内容。*</span>
+            </label>
+            <button type="submit" class="primary-btn">提交投稿 <span>→</span></button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <aside class="submission-guide">
+      <span class="guide-label">投稿之后</span>
+      <p class="guide-line">投稿先经人工核对，不会自动公开；需要补充资料时，会通过你留下的联系方式联系你。</p>
+    </aside>
+  </div>
+
+  <div class="page-footer-utility">
+    <a class="staff-link" href="{{ url_for('admin_page') }}">工作人员入口</a>
+  </div>
+
+  <template id="nodeTemplate">{{ node_card({'time': '', 'location': '', 'summary': ''}, 0) }}</template>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const form = document.getElementById('storyForm');
+    const list = document.getElementById('nodeList');
+    const addButton = document.getElementById('nodeAdd');
+    const addTitle = document.getElementById('nodeAddTitle');
+    const countLabel = document.getElementById('nodeCount');
+    const template = document.getElementById('nodeTemplate');
+    const clientError = document.getElementById('clientError');
+    if (!form || !list || !addButton || !template) return;
+
+    const MIN_NODES = 2;
+    const MAX_NODES = 20;
+    const MIN_SUMMARY = 10;
+    const cards = () => [...list.querySelectorAll('[data-node]')];
+
+    const refresh = () => {
+      const items = cards();
+      items.forEach((card, index) => {
+        card.querySelector('[data-node-index]').textContent = index + 1;
+        const kicker = card.querySelector('[data-node-kicker]');
+        if (kicker) kicker.textContent = index === 0 ? '起点' : `节点 ${index + 1}`;
+        card.querySelector('[data-node-remove]').hidden = index < MIN_NODES;
+      });
+      countLabel.textContent = `${items.length} 个节点`;
+      const full = items.length >= MAX_NODES;
+      addButton.disabled = full;
+      addTitle.textContent = full ? `已达 ${MAX_NODES} 个节点上限` : '再加一个节点';
+    };
+
+    const labelOf = (field) => {
+      const label = field.querySelector(':scope > span');
+      if (!label) return '这一项';
+      const clone = label.cloneNode(true);
+      clone.querySelectorAll('.info-tip').forEach((tip) => tip.remove());
+      return clone.textContent.replace('*', '').trim() || '这一项';
+    };
+
+    const setError = (field, message) => {
+      const slot = field.querySelector('[data-error]');
+      field.classList.toggle('invalid', Boolean(message));
+      field.querySelectorAll('input, textarea').forEach((input) => {
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+      });
+      if (slot) slot.textContent = message || '';
+    };
+
+    const validateField = (field) => {
+      const input = field.querySelector('input:not([type="checkbox"]), textarea');
+      if (!input) return '';
+      const value = input.value.trim();
+      if (!value) return `请填写${labelOf(field)}`;
+      if (input.name === 'node_summary' && value.length < MIN_SUMMARY) {
+        return `至少写 ${MIN_SUMMARY} 个字`;
+      }
+      return '';
+    };
+
+    const syncCounter = (input) => {
+      if (!input || input.name !== 'node_summary') return;
+      const counter = input.closest('.field')?.querySelector('[data-counter]');
+      if (!counter) return;
+      const length = input.value.trim().length;
+      counter.textContent = `${length}/${MIN_SUMMARY} 字`;
+      counter.classList.toggle('ok', length >= MIN_SUMMARY);
+    };
+
+    const syncAllCounters = () => {
+      form.querySelectorAll('textarea[name="node_summary"]').forEach(syncCounter);
+    };
+
+    form.addEventListener('input', (event) => {
+      syncCounter(event.target);
+      const field = event.target.closest('.field');
+      if (field && field.classList.contains('invalid')) {
+        setError(field, validateField(field));
+      }
+      if (event.target.name === 'consent') {
+        event.target.closest('.consent')?.classList.remove('invalid');
+      }
+    });
+
+    form.addEventListener('focusout', (event) => {
+      const field = event.target.closest('.field[data-required]');
+      if (!field) return;
+      const input = field.querySelector('input:not([type="checkbox"]), textarea');
+      // 空值等提交时统一提示：只是点进又离开，不立刻标红
+      if (input && input.value.trim()) setError(field, validateField(field));
+    });
+
+    addButton.addEventListener('click', () => {
+      if (cards().length >= MAX_NODES) return;
+      const card = template.content.firstElementChild.cloneNode(true);
+      list.insertBefore(card, addButton);
+      refresh();
+      syncAllCounters();
+      card.querySelector('input')?.focus();
+    });
+
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-node-remove]');
+      if (!button) return;
+      if (cards().length <= MIN_NODES) return;
+      button.closest('[data-node]').remove();
+      refresh();
+    });
+
+    form.addEventListener('submit', (event) => {
+      // 先丢掉用户加了却没填写的多余节点，再统一校验
+      cards().forEach((card, index) => {
+        if (index < MIN_NODES) return;
+        const fields = [...card.querySelectorAll('input, textarea')];
+        if (fields.every((field) => !field.value.trim())) card.remove();
+      });
+      refresh();
+
+      const invalid = [];
+      form.querySelectorAll('.field[data-required]').forEach((field) => {
+        const message = validateField(field);
+        setError(field, message);
+        if (message) invalid.push(field);
+      });
+
+      const consent = form.querySelector('input[name="consent"]');
+      const consentOk = Boolean(consent && consent.checked);
+      consent?.closest('.consent')?.classList.toggle('invalid', !consentOk);
+
+      if (invalid.length || !consentOk) {
+        event.preventDefault();
+        const count = invalid.length + (consentOk ? 0 : 1);
+        clientError.textContent = `还有 ${count} 项需要补充，请检查下方标红的字段。`;
+        clientError.hidden = false;
+        const first = invalid[0];
+        if (first) {
+          first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          first.querySelector('input, textarea')?.focus({ preventScroll: true });
+        } else {
+          consent?.focus();
+        }
+        return;
+      }
+      clientError.hidden = true;
+    });
+
+    refresh();
+    syncAllCounters();
+  })();
+</script>
+{% endblock %}

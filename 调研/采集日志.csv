@@ -1,0 +1,20 @@
+﻿采集时间,编号,来源平台,主题,URL,状态,正文字数,正文文件,截图文件,备注
+2026-11-03 22:30:58,douban-talk,豆瓣小组,最想和哪位历史人物对话,https://www.douban.com/group/topic/242345494/,成功,6067,调研/raw/douban-talk.txt,调研/screenshots/douban-talk.png,
+2026-11-03 22:31:13,douban-travel,豆瓣小组,穿越回古代最想见谁,https://www.douban.com/group/topic/99397292/,成功,6204,调研/raw/douban-travel.txt,调研/screenshots/douban-travel.png,
+2026-11-03 22:31:18,douban-top3,豆瓣小组,中国历史人物热度前三,https://www.douban.com/group/topic/501874525/,内容过少,180,,调研/screenshots/douban-top3-failed.png,登录/注册 下载豆瓣客户端 豆瓣 读书 电影 音乐 播客 同城 小组 阅读 FM 时间 豆品 豆瓣小组 讨论精选 热门小
+2026-11-03 22:31:22,hupu-soul,虎扑步行街,票选最想魂穿的历史人物,https://bbs.hupu.com/635599418.html,成功,1336,调研/raw/hupu-soul.txt,调研/screenshots/hupu-soul.png,
+2026-11-03 22:31:26,hupu-minister,虎扑历史区,谁才是史上第一名臣,https://bbs.hupu.com/642211683.html,成功,10968,调研/raw/hupu-minister.txt,调研/screenshots/hupu-minister.png,
+2026-11-03 22:31:30,orange-vote,橙新闻（港媒）,年度中史人物选举结果,https://www.orangenews.hk/hongkong/1250184/,成功,1288,调研/raw/orange-vote.txt,调研/screenshots/orange-vote.png,
+2026-11-03 22:31:48,writer-sushi,中国作家网,诗坛顶流出圈：真实的苏东坡,http://www.chinawriter.com.cn/n1/2026/0227/c403994-40671133.html,成功,3247,调研/raw/writer-sushi.txt,调研/screenshots/writer-sushi.png,
+2026-11-03 22:31:52,writer-libai,中国作家网,李白杜甫谁更受推崇,https://www.chinawriter.com.cn/n1/2017/0711/c404064-29397349.html,成功,4610,调研/raw/writer-libai.txt,调研/screenshots/writer-libai.png,
+2026-11-03 22:31:55,163-writer,网易号,想和哪位文人墨客做朋友,https://www.163.com/dy/article/IK8E0NF30514R9P4.html,成功,4736,调研/raw/163-writer.txt,调研/screenshots/163-writer.png,
+2026-11-03 22:32:01,163-century,网易号,西方评选的 19 世纪伟人,https://www.163.com/dy/article/E5OCS4OO0522NPH0.html,成功,4229,调研/raw/163-century.txt,调研/screenshots/163-century.png,
+2026-11-03 22:32:05,163-zhang,网易号,张学良最佩服的三个人,https://www.163.com/dy/article/HCQSIAIA0553E8QT_pdya11y.html,成功,5395,调研/raw/163-zhang.txt,调研/screenshots/163-zhang.png,
+2026-11-03 22:32:09,toutiao-women,今日头条,被称为先生的中国十大女性,https://m.toutiao.com/article/7636685400291705380/,成功,3641,调研/raw/toutiao-women.txt,调研/screenshots/toutiao-women.png,
+2026-11-03 22:32:14,toutiao-sci,今日头条,为科学家排名吵翻了,https://www.toutiao.com/article/7598149776403710506/,内容过少,39,,调研/screenshots/toutiao-sci-failed.png,手机登录 扫码登录 获取验证码 已阅读并同意用户协议和隐私政策 登录 其他登录
+2026-11-03 22:32:19,banyuetan-tomb,半月谈,年轻人追星古墓前（历史人物热度）,http://www.banyuetan.org/jrt/detail/20260130/1000200033134991769742627377188169_1.html,成功,3056,调研/raw/banyuetan-tomb.txt,调研/screenshots/banyuetan-tomb.png,
+2026-11-03 22:32:23,china00,中国网,00 后最崇拜的偶像调查,http://news.china.com.cn/2018-12/26/content_74313974.htm,成功,3911,调研/raw/china00.txt,调研/screenshots/china00.png,
+2026-11-03 22:32:32,gzucm-women,广州中医药大学,中国历史上女性楷模,https://xgh.gzucm.edu.cn/info/1011/1404.htm,成功,679,调研/raw/gzucm-women.txt,调研/screenshots/gzucm-women.png,
+2026-11-03 22:33:51,msb-art,美术报,文艺复兴三杰与西方艺术大师,http://msb.zjol.com.cn/html/2014-07/26/content_2759434.htm?div=-1,成功,1285,调研/raw/msb-art.txt,调研/screenshots/msb-art.png,
+2026-11-03 22:33:59,chaoxing-art,超星慕课,文艺复兴美术三杰,https://mooc1.chaoxing.com/mooc-ans/ztnodedetailcontroller/visitnodedetail?courseId=200624512&knowledgeId=110645094,成功,5829,调研/raw/chaoxing-art.txt,调研/screenshots/chaoxing-art.png,
+2026-11-03 22:34:05,winxuan-100,文轩网（图书页）,影响人类历史进程的100名人排行榜,https://m.winxuan.com/product/1203839916,成功,2587,调研/raw/winxuan-100.txt,调研/screenshots/winxuan-100.png,

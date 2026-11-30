@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 投稿编号 {{ record.id }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="form-page receipt-page">
+  <section class="receipt-card">
+    <div class="receipt-top">
+      <div>
+        <span class="entry-kicker">{{ '投稿成功' if is_new else '投稿进度' }}</span>
+        <h1>{{ '投稿已收到，感谢你的分享' if is_new else '你的投稿进度' }}</h1>
+        <p>请保存下方投稿编号，之后可凭编号随时回到本页查看审核状态。</p>
+      </div>
+      <span class="status-badge {{ record.status }}">{{ status_labels[record.status] }}</span>
+    </div>
+
+    <div class="receipt-id">
+      <span>投稿编号</span>
+      <code id="submissionId">{{ record.id }}</code>
+      <button type="button" class="copy-btn" data-copy="{{ record.id }}">复制编号</button>
+      <span class="copy-feedback" data-feedback aria-live="polite"></span>
+    </div>
+
+    <div class="status-steps" aria-label="审核进度">
+      <div class="step done"><b>1</b><span>投稿已收到</span></div>
+      <div class="step {% if record.status in ['approved', 'published'] %}done{% elif record.status == 'rejected' %}rejected{% else %}active{% endif %}">
+        <b>2</b><span>{% if record.status == 'rejected' %}审核未通过{% else %}人工审核{% endif %}</span>
+      </div>
+      <div class="step {% if record.status == 'published' %}done{% elif record.status == 'approved' %}active{% endif %}">
+        <b>3</b><span>发布到故事库</span>
+      </div>
+    </div>
+
+    {% if record.status == 'rejected' and record.review_note %}
+    <div class="form-alert error" role="status">
+      <b>审核意见：</b><span>{{ record.review_note }}</span>
+    </div>
+    {% elif record.status == 'approved' %}
+    <div class="form-alert success" role="status">
+      <b>审核已通过，正在等待整理发布。</b>
+    </div>
+    {% elif record.status == 'published' %}
+    <div class="form-alert success" role="status">
+      <b>这篇故事已经发布。</b>
+      <span><a href="{{ url_for('story_detail', submission_id=record.id) }}">在故事库中查看 →</a></span>
+    </div>
+    {% endif %}
+
+    <section class="receipt-story">
+      <span class="guide-label">投稿内容</span>
+      <h2>{{ record.person_name }} · {{ record.event_title }}</h2>
+      {% if record.nodes|length > 1 %}
+      <ol class="receipt-nodes">
+        {% for node in record.nodes %}
+        <li>
+          <span class="receipt-node-index">{{ loop.index }}</span>
+          <div>
+            <p class="receipt-node-meta">{{ node.time }} · {{ node.location }}</p>
+            <p class="receipt-node-summary">{{ node.summary }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="receipt-meta">{{ record.event_time }} · {{ record.location }}</p>
+      <p class="receipt-summary">{{ record.summary }}</p>
+      {% endif %}
+      {% if record.source %}
+      <div class="receipt-source">
+        <b>参考资料</b>
+        <p>{{ record.source }}</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <dl class="receipt-meta-list">
+      <div><dt>提交时间</dt><dd>{{ record.created_at }}</dd></div>
+      <div><dt>最后更新</dt><dd>{{ record.updated_at }}</dd></div>
+      {% if record.reviewed_at %}<div><dt>审核时间</dt><dd>{{ record.reviewed_at }}</dd></div>{% endif %}
+      {% if record.published_at %}<div><dt>发布时间</dt><dd>{{ record.published_at }}</dd></div>{% endif %}
+    </dl>
+
+    <p class="receipt-privacy">如需修改或撤回投稿，请通过投稿时留下的联系方式联系管理员。</p>
+
+    <div class="receipt-actions">
+      <a class="secondary-btn" href="{{ url_for('contribute_page') }}">再投一份</a>
+      <a class="primary-btn" href="{{ url_for('stories_page') }}">去故事库看看 →</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var buttons = document.querySelectorAll('[data-copy]');
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var text = button.getAttribute('data-copy');
+      var feedback = button.parentElement.querySelector('[data-feedback]');
+      function done() {
+        if (feedback) { feedback.textContent = '已复制'; setTimeout(function () { feedback.textContent = ''; }, 1800); }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  });
+  function fallback(text, done) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); done(); } catch (err) {}
+    document.body.removeChild(area);
+  }
+})();
+</script>
+{% endblock %}

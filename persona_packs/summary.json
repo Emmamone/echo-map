@@ -1,0 +1,15 @@
+{
+ "built_at": "2026-11-08T01:54:21",
+ "results": [
+  {
+   "id": "sushi",
+   "name": "苏轼",
+   "ok": true,
+   "anecdotes": 25,
+   "quotes": 3,
+   "level": "站内人物资料 + 自动检索",
+   "complete": true,
+   "seconds": 91.7
+  }
+ ]
+}

@@ -1,0 +1,535 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 首页{% endblock %}
+{% block body_class %}home-page{% endblock %}
+{% block head %}
+<link rel="preload" as="font" type="font/woff2" crossorigin
+      href="{{ url_for('static', filename='fonts/noto-serif-sc-home-700.woff2') }}">
+<link rel="preload" as="font" type="font/woff2" crossorigin
+      href="{{ url_for('static', filename='fonts/noto-sans-sc-home-400.woff2') }}">
+<link rel="preload" as="font" type="font/woff2" crossorigin
+      href="{{ url_for('static', filename='fonts/noto-sans-sc-home-700.woff2') }}">
+<link rel="stylesheet" href="{{ asset_url('css/home-fonts.css') }}">
+<script>
+  (() => {
+    const url = new URL(window.location.href);
+
+    /* 启动页跳回时带 from=splash：清理参数后放行，避免来回跳转 */
+    if (url.searchParams.get('from') === 'splash') {
+      url.searchParams.delete('from');
+      history.replaceState(history.state, '', url.pathname + (url.search || '') + url.hash);
+      return;
+    }
+
+    /* 刷新、前进/后退不重复播放启动页 */
+    const navEntry = performance.getEntriesByType
+      ? performance.getEntriesByType('navigation')[0]
+      : null;
+    let navType = navEntry ? navEntry.type : '';
+    if (!navType && performance.navigation) {
+      navType = performance.navigation.type === 1
+        ? 'reload'
+        : performance.navigation.type === 2 ? 'back_forward' : 'navigate';
+    }
+    if (navType === 'reload' || navType === 'back_forward') return;
+
+    /* 站内链接进入首页也不播放；其余情况视为从站外进入 */
+    let fromSite = false;
+    try {
+      fromSite = Boolean(document.referrer) &&
+        new URL(document.referrer).origin === window.location.origin;
+    } catch (error) { /* Referer 异常时按站外处理 */ }
+    if (fromSite) return;
+
+    window.location.replace('/splash');
+  })();
+</script>
+{% endblock %}
+{% block content %}
+<div id="home">
+  <div class="fig-stage" aria-hidden="true">
+    <div class="fig-col left">
+      <img class="fig-item" src="{{ url_for('static', filename='img/figures/newton.png') }}" alt="" data-side="left" data-order="0">
+      <img class="fig-item" src="{{ url_for('static', filename='img/figures/bach.png') }}" alt="" data-side="left" data-order="2">
+      <img class="fig-item" src="{{ url_for('static', filename='img/figures/huoqubing.png') }}" alt="" data-side="left" data-order="4">
+    </div>
+    <div class="fig-col right">
+      <img class="fig-item" src="{{ url_for('static', filename='img/figures/vangogh.png') }}" alt="" data-side="right" data-order="1">
+      <img class="fig-item" src="{{ url_for('static', filename='img/figures/mozart.png') }}" alt="" data-side="right" data-order="3">
+    </div>
+  </div>
+  <section class="hero">
+    <div class="hero-figures" aria-hidden="true">
+      <img class="hero-fig fig-curie" src="{{ url_for('static', filename='img/figures/curie.png') }}" alt="">
+      <img class="hero-fig fig-sushi" src="{{ url_for('static', filename='img/figures/sushi.png') }}" alt="">
+      <img class="hero-fig fig-beethoven" src="{{ url_for('static', filename='img/figures/beethoven.png') }}" alt="">
+      <img class="hero-fig fig-davinci" src="{{ url_for('static', filename='img/figures/davinci.png') }}" alt="">
+    </div>
+    <div class="hero-inner">
+      <h1>心迹回声</h1>
+      <div class="hero-motto"><span>让地图连接人生，让声音回应历史</span></div>
+      <div class="tags">
+        <span class="tag">世界<b>地图</b></span>
+        <span class="tag">人生<b>转折</b></span>
+        <span class="tag"><b>心声</b>对话</span>
+        <span class="tag">AI <b>语音合成</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="today-voice" id="onThisDay">
+    <div class="otd-head">
+      <div class="label">历史上的今天</div>
+      <div class="otd-date" id="otdDate">—</div>
+    </div>
+    <div class="otd-card" id="otdCard">
+      <div class="otd-badge" id="otdBadge"></div>
+      <div class="otd-person">
+        <span id="otdPerson"></span>
+        <span class="otd-country" id="otdCountry"></span>
+      </div>
+      <div class="otd-title" id="otdTitle"></div>
+      <div class="otd-arc">
+        <div class="arc low"><span class="arc-tag">低谷</span><p id="otdLow"></p></div>
+        <div class="arc-arrow">➜</div>
+        <div class="arc rise"><span class="arc-tag">转盛</span><p id="otdRise"></p></div>
+      </div>
+      <div class="otd-story" id="otdStory"></div>
+      <div class="otd-voice" id="otdVoice"></div>
+      <a class="otd-link" id="otdLink" href="#" style="display:none">与 TA 对话 →</a>
+    </div>
+  </section>
+
+  <section class="feature-film">
+    <div class="film-head">
+      <div class="label">人物短片</div>
+    </div>
+    <div class="film-frame">
+      <video id="filmVideo" poster="{{ url_for('static', filename='video/sushi-full-poster.jpg') }}"
+             muted loop playsinline preload="none">
+        <source id="filmSource" src="{{ url_for('static', filename='video/sushi-full.mp4') }}" type="video/mp4">
+      </video>
+      <div class="film-controls">
+        <button class="film-play-btn" id="filmPlay" type="button" data-playing="1"
+                aria-label="暂停视频" title="暂停">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <g class="ico-pause"><path d="M6 3.5v9M10 3.5v9"/></g>
+            <g class="ico-play"><path d="M5.6 3.4 12.3 8l-6.7 4.6z"/></g>
+          </svg>
+        </button>
+        <input class="film-progress" id="filmProgress" type="range" min="0" max="1000" step="1" value="0"
+               aria-label="视频进度">
+        <span class="film-vol-icon" id="filmVolumeIcon" aria-hidden="true">🔇</span>
+        <input class="film-vol-range" id="filmVolume" type="range" min="0" max="100" step="1" value="0"
+               aria-label="视频音量">
+        <button class="film-fs-btn" id="filmFullscreen" type="button" aria-label="全屏播放" title="全屏">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <g class="ico-enter"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></g>
+            <g class="ico-exit"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></g>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="film-meta">
+      <div class="film-name"><span id="filmName">苏轼</span><em id="filmYears">1037 — 1101</em></div>
+      <div class="film-desc" id="filmDesc">乌台诗案被贬黄州，他在东坡种地、在赤壁泛舟，把人生的最低处写成了千古绝唱。</div>
+      <a class="film-link" id="filmLink" href="/map?char=sushi">看完整人生轨迹 →</a>
+    </div>
+  </section>
+
+  <div class="section-title">精选人物</div>
+  <div class="cards" id="cards"></div>
+
+  <section class="contribute-entry">
+    <div>
+      <h2>你也知道一段值得被听见的人生？</h2>
+    </div>
+    <a href="/contribute">提交故事线索 <span>→</span></a>
+  </section>
+
+  <div class="cta">
+    <button onclick="location.href='/map'">进入人生地图 →</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let CHARACTERS = [];
+
+async function loadData() {
+  const res = await fetch('/api/characters');
+  CHARACTERS = await res.json();
+  loadOnThisDay();
+}
+
+// ── 历史上的今天 ──
+async function loadOnThisDay() {
+  try {
+    const r = await fetch('/api/onthisday');
+    const d = await r.json();
+    document.getElementById('otdDate').textContent = d.date_label;
+    const e = d.entry;
+    if (!e) return;
+    document.getElementById('otdPerson').textContent = e.person;
+    document.getElementById('otdCountry').textContent = e.country || '';
+    document.getElementById('otdTitle').textContent = e.title;
+    document.getElementById('otdLow').textContent = e.low;
+    document.getElementById('otdRise').textContent = e.rise;
+    document.getElementById('otdStory').textContent = e.story;
+    document.getElementById('otdVoice').textContent = '“' + e.voice + '”';
+
+    const badge = document.getElementById('otdBadge');
+    if (d.is_today) {
+      badge.textContent = e.type || '历史上的今天';
+      badge.className = 'otd-badge';
+    } else {
+      badge.textContent = '演示示例';
+      badge.className = 'otd-badge sample';
+    }
+
+    // 若该人物在主数据集中，提供"完整故事/对话"入口
+    const c = CHARACTERS.find(x => x.name === e.person);
+    const link = document.getElementById('otdLink');
+    if (c) {
+      link.href = '/dialogue?char=' + c.id;
+      link.style.display = '';
+    } else {
+      link.style.display = 'none';
+    }
+  } catch (err) {
+    console.error('onthisday load failed', err);
+  }
+}
+
+// ── 精选人物短片：进度条、音量、全屏 ──
+(function () {
+  const v = document.getElementById('filmVideo');
+  const frame = v ? v.closest('.film-frame') : null;
+  const range = document.getElementById('filmVolume');
+  const icon = document.getElementById('filmVolumeIcon');
+  const prog = document.getElementById('filmProgress');
+  const fsBtn = document.getElementById('filmFullscreen');
+  const playBtn = document.getElementById('filmPlay');
+  const srcEl = document.getElementById('filmSource');
+  const elName = document.getElementById('filmName');
+  const elYears = document.getElementById('filmYears');
+  const elDesc = document.getElementById('filmDesc');
+  const elLink = document.getElementById('filmLink');
+  const wrap = document.getElementById('cards');
+  const filmSection = document.querySelector('.feature-film');
+  if (!v || !frame || !range || !prog || !playBtn) return;
+
+  // 首页可点播的三支短片：首屏只显示封面，点击卡片或播放后才加载完整视频
+  const FILMS = [
+    {
+      id: 'sushi', name: '苏轼', color: 'var(--cinnabar)', dialogue: true,
+      years: '1037 — 1101', role: '北宋文学家 · 书画家',
+      summary: '一生辗转十余州，从京城才子到天涯逐客，却在贬谪里写尽人间清欢。',
+      desc: '乌台诗案被贬黄州，他在东坡种地、在赤壁泛舟，把人生的最低处写成了千古绝唱。',
+      avatar: "{{ avatar_url('sushi') }}",
+      poster: "{{ url_for('static', filename='video/sushi-full-poster.jpg') }}",
+      video: "{{ url_for('static', filename='video/sushi-full.mp4') }}",
+      link: '/map?char=sushi'
+    },
+    {
+      id: 'zhenghe', name: '郑和', color: '#3f6b74', dialogue: true,
+      years: '1371 — 1433', role: '明代航海家 · 七下西洋的舰队统帅',
+      summary: '二十八年间七下西洋，宝船自刘家港直抵东非，把半个印度洋走成了明朝的海图。',
+      desc: '七下西洋，统率两百余艘宝船穿越印度洋，把大明的声音送到非洲东岸。',
+      avatar: "{{ avatar_url('zhenghe') }}",
+      poster: "{{ url_for('static', filename='video/zhenghe-full-poster.jpg') }}",
+      video: "{{ url_for('static', filename='video/zhenghe-full.mp4') }}",
+      link: '/map?char=zhenghe'
+    },
+    {
+      id: 'curie', name: '居里夫人', color: '#4a6b8a', dialogue: true,
+      years: '1867 — 1934', role: '物理学家 · 化学家 · 两届诺贝尔奖得主',
+      summary: '从华沙的私下授课，到巴黎的简陋棚屋，她用一生证明：放射性之光照亮的不只是元素，还有女性可抵达的高度。',
+      desc: '在漏雨的棚屋里搅拌沥青铀矿四年，从数吨矿渣中提炼出十分之一克镭。',
+      avatar: "{{ avatar_url('curie') }}",
+      poster: "{{ url_for('static', filename='video/curie-full-poster.jpg') }}",
+      video: "{{ url_for('static', filename='video/curie-full.mp4') }}",
+      link: '/map?char=curie'
+    }
+  ];
+  let curFilm = 0;
+  let curSrc = FILMS[0].video;
+
+  function applyFilm(i, autoplay) {
+    curFilm = i;
+    const f = FILMS[i];
+    elName.textContent = f.name;
+    elYears.textContent = f.years;
+    elDesc.textContent = f.desc;
+
+    if (f.link) {
+      elLink.href = f.link;
+      elLink.style.display = '';
+    } else {
+      elLink.removeAttribute('href');
+      elLink.style.display = 'none';
+    }
+
+    Array.prototype.forEach.call(wrap.children, function (card, k) {
+      card.classList.toggle('is-current', k === i);
+      card.setAttribute('aria-current', k === i ? 'true' : 'false');
+    });
+
+    if (curSrc !== f.video) {
+      v.pause();
+      v.poster = f.poster;
+      srcEl.src = f.video;
+      v.load();
+      curSrc = f.video;
+      paintProgress();
+    }
+
+    if (autoplay) {
+      v.play().catch(function () {
+        v.muted = true;
+        v.play().catch(function () {});
+      });
+    }
+  }
+
+  function renderFilmCards() {
+    wrap.innerHTML = '';
+    FILMS.forEach(function (f, i) {
+      const el = document.createElement('div');
+      el.className = 'card film-card';
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      const face = f.avatar
+        ? '<img src="' + f.avatar + '" alt="">'
+        : f.name[0];
+      const acts = f.link
+        ? '<div class="acts">' +
+            '<button class="btn-map" type="button" data-go="' + f.link + '">看轨迹</button>' +
+            (f.dialogue
+              ? '<button class="btn-talk" type="button" data-go="/dialogue?char=' + f.id + '">听心声</button>'
+              : '') +
+          '</div>'
+        : '<div class="film-note">人物轨迹与心声整理中</div>';
+      el.innerHTML =
+        '<div class="avatar"' + (f.avatar ? '' : ' style="background:' + f.color + '"') + '>' + face + '</div>' +
+        '<h3>' + f.name + '</h3>' +
+        '<div class="role">' + f.role + '</div>' +
+        '<div class="desc">' + (f.summary || f.desc) + '</div>' + acts;
+      el.addEventListener('click', function (e) {
+        const go = e.target.closest('[data-go]');
+        if (go) { e.stopPropagation(); window.location.href = go.getAttribute('data-go'); return; }
+        applyFilm(i, true);
+        if (filmSection) filmSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          applyFilm(i, true);
+          if (filmSection) filmSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+      wrap.appendChild(el);
+    });
+  }
+
+  // 全屏补边用的虚化背景取自视频封面
+  const poster = v.getAttribute('poster');
+  if (poster) frame.style.setProperty('--film-poster', 'url("' + poster + '")');
+
+  // —— 音量 ——
+  const KEY = 'xinji.filmVolume';
+  let last = 0;
+  try {
+    const saved = parseInt(localStorage.getItem(KEY), 10);
+    if (Number.isFinite(saved)) last = Math.min(100, Math.max(0, saved));
+  } catch (err) {}
+
+  function paint() {
+    range.value = String(last);
+    if (icon) icon.textContent = (v.muted || last === 0) ? '🔇' : (last < 50 ? '🔉' : '🔊');
+  }
+
+  function setVolume(percent) {
+    last = Math.min(100, Math.max(0, percent));
+    v.volume = last / 100;
+    v.muted = last === 0;
+    paint();
+    try { localStorage.setItem(KEY, String(last)); } catch (err) {}
+  }
+
+  // 拖动即时生效并保存
+  range.addEventListener('input', function () {
+    setVolume(parseInt(range.value, 10));
+  });
+
+  paint();
+  // 恢复上次音量设置，但首屏不自动播放：完整影片在点击播放或人物卡后才加载
+  if (last > 0) {
+    v.volume = last / 100;
+    v.muted = false;
+  } else {
+    v.muted = true;
+  }
+  paint();
+
+  // —— 进度 ——
+  let seeking = false;
+
+  function paintProgress() {
+    const d = v.duration;
+    const pct = (d && isFinite(d)) ? Math.min(100, Math.max(0, v.currentTime / d * 100)) : 0;
+    prog.value = String(Math.round(pct * 10));
+    prog.style.setProperty('--p', pct.toFixed(2) + '%');
+  }
+
+  prog.addEventListener('input', function () {
+    seeking = true;
+    const d = v.duration;
+    const pct = parseInt(prog.value, 10) / 10;
+    prog.style.setProperty('--p', pct.toFixed(2) + '%');
+    if (d && isFinite(d)) v.currentTime = d * pct / 100;
+  });
+  prog.addEventListener('change', function () {
+    seeking = false;
+    paintProgress();
+  });
+  v.addEventListener('timeupdate', function () { if (!seeking) paintProgress(); });
+  v.addEventListener('loadedmetadata', paintProgress);
+  v.addEventListener('seeked', function () { if (!seeking) paintProgress(); });
+  paintProgress();
+
+  // —— 播放 / 暂停 ——
+  function syncPlayBtn() {
+    const playing = !v.paused && !v.ended;
+    playBtn.setAttribute('data-playing', playing ? '1' : '0');
+    playBtn.setAttribute('aria-label', playing ? '暂停视频' : '播放视频');
+    playBtn.title = playing ? '暂停' : '播放';
+  }
+  playBtn.addEventListener('click', function () {
+    if (v.paused || v.ended) v.play().catch(function () {});
+    else v.pause();
+  });
+  v.addEventListener('play', syncPlayBtn);
+  v.addEventListener('pause', syncPlayBtn);
+  v.addEventListener('ended', syncPlayBtn);
+  syncPlayBtn();
+
+  // —— 全屏 ——
+  function fsEl() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function syncFsBtn() {
+    const on = fsEl() === frame;
+    fsBtn.setAttribute('data-fs', on ? '1' : '0');
+    fsBtn.setAttribute('aria-label', on ? '退出全屏' : '全屏播放');
+    fsBtn.title = on ? '退出全屏' : '全屏';
+  }
+  fsBtn.addEventListener('click', function () {
+    if (fsEl() === frame) {
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } else if (frame.requestFullscreen) {
+      frame.requestFullscreen().catch(function () {});
+    } else if (frame.webkitRequestFullscreen) {
+      frame.webkitRequestFullscreen();
+    } else if (v.webkitEnterFullscreen) {
+      v.webkitEnterFullscreen();
+    }
+  });
+  // Esc 或按钮退出时都会触发该事件，按钮状态随之还原
+  document.addEventListener('fullscreenchange', syncFsBtn);
+  document.addEventListener('webkitfullscreenchange', syncFsBtn);
+  syncFsBtn();
+
+  // —— 控制条自动显隐 ——
+  // 桌面：鼠标进入显示，移出淡出；键盘 Tab 聚焦时保持；触屏：点画面显示几秒后收起
+  const controls = frame.querySelector('.film-controls');
+  const touchLike = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  let controlsHover = false;
+  let controlsFocus = false;
+  let controlsDragging = false;
+  let keyboardNav = false;
+  let hideTimer = 0;
+
+  function showControls() {
+    window.clearTimeout(hideTimer);
+    frame.classList.remove('is-controls-hidden');
+  }
+  function canHide() {
+    return !controlsHover && !controlsFocus && !controlsDragging;
+  }
+  function hideControls() {
+    if (!canHide()) return;
+    frame.classList.add('is-controls-hidden');
+  }
+  function scheduleHide(delay) {
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hideControls, delay);
+  }
+
+  // 只响应鼠标的进入/移出；触屏的合成的 hover 事件交给下面的点按逻辑
+  frame.addEventListener('pointerenter', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    controlsHover = true;
+    showControls();
+  });
+  frame.addEventListener('pointerleave', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    controlsHover = false;
+    scheduleHide(260);
+  });
+
+  // 触屏点画面：出现，3 秒后自动收起
+  frame.addEventListener('pointerup', function (e) {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      showControls();
+      scheduleHide(3000);
+    }
+  });
+
+  // 键盘导航：Tab 进入控制条时锁定显示，焦点移出后再收起
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    keyboardNav = true;
+    if (frame.contains(document.activeElement)) {
+      controlsFocus = true;
+      showControls();
+    }
+  }, true);
+  frame.addEventListener('pointerdown', function () {
+    keyboardNav = false;
+  }, true);
+  frame.addEventListener('focusin', function () {
+    controlsFocus = frame.contains(document.activeElement) && keyboardNav;
+    if (controlsFocus) showControls();
+  });
+  frame.addEventListener('focusout', function () {
+    controlsFocus = false;
+    if (canHide()) scheduleHide(1000);
+  });
+
+  // 拖动进度或音量时不收起
+  if (controls) {
+    controls.addEventListener('pointerdown', function () {
+      controlsDragging = true;
+      showControls();
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      controls.addEventListener(ev, function () {
+        controlsDragging = false;
+        if (canHide()) scheduleHide(1200);
+      });
+    });
+  }
+
+  if (touchLike) scheduleHide(3600);
+  else frame.classList.add('is-controls-hidden');
+
+  renderFilmCards();
+  applyFilm(0, false);
+})();
+
+loadData();
+
+</script>
+{% endblock %}

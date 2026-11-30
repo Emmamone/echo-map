@@ -1,0 +1,1338 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 心声对话{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset_url('css/dialogue.css') }}">
+{% endblock %}
+{% block content %}
+<div id="dialogue-page">
+  <button type="button" class="talk-backdrop" id="talkBackdrop" aria-label="关闭人物名单" tabindex="-1"></button>
+  <aside class="talk-side">
+    <div class="ts-head">
+      <div class="ts-title-row">
+        <div class="ts-title">人物名单 <span id="talkCount">—</span></div>
+        <div class="ts-acts">
+          <button type="button" class="ts-cfg" id="talkCfg" title="模型设置（DeepSeek API Key）">模型设置</button>
+          <button type="button" class="ts-fold" id="talkSideToggle" title="收起人物名单">«</button>
+        </div>
+      </div>
+      <input id="talkSearch" type="text" placeholder="搜名字 / 领域" autocomplete="off">
+      <div class="ts-filters" id="talkFilter">
+        <button type="button" class="on" data-filter="all">全部</button>
+        <button type="button" data-filter="film">有影像</button>
+        <button type="button" data-filter="dialect">方言</button>
+      </div>
+    </div>
+    <div class="ts-body" id="talkPeople"></div>
+  </aside>
+
+  <div class="talk-rail">
+    <button type="button" class="rail-btn" id="talkSideOpen" title="展开人物名单">☰</button>
+  </div>
+
+  <section class="talk-main">
+    <div class="talk-empty" id="talkEmpty">
+      <p class="te-dim">带着你眼下的处境来——被裁、失恋、生病、撑不下去。他从自己的阅历里，挑一句对你有用的话。</p>
+    </div>
+
+    <div class="talk-chat" id="talkChat" hidden>
+      <div class="tc-panel">
+      <div class="tc-head">
+        <span class="tc-av" id="tcAv">苏</span>
+        <div class="tc-who">
+          <b id="tcName">—</b>
+          <span id="tcRole"></span>
+          <span class="info-tip"><button type="button" class="info-tip-btn" aria-label="对话说明">i</button><span class="info-tip-bubble" role="tooltip">对话由 AI 依据公开资料演绎，不是本人原话；史实请以原始史料为准。</span></span>
+        </div>
+        <div class="tc-badges">
+          <span class="tc-badge" id="tcMode" hidden></span>
+          <span class="tc-badge warn" id="tcWarn" hidden>本次资料不全</span>
+          <button type="button" class="tc-auto" id="tcAuto" title="自动朗读：打开后每条新回复自动读">
+            <span class="bi">🔊</span><span class="bt">自动朗读：关</span>
+          </button>
+          <button type="button" class="tc-view" id="tcView" title="观点卡">
+            <span class="bi">▤</span><span class="bt">观点卡</span>
+          </button>
+          <button type="button" class="tc-clear" id="tcClear" title="清空与这个人的聊天记录（只影响本机）">清空</button>
+          <button type="button" class="tc-fs" id="tcFs" title="把对话铺满（Esc 退出）" aria-pressed="false">
+            <span class="bi">⤢</span><span class="bt">铺满</span>
+          </button>
+          <button type="button" class="tc-reset" id="tcReset" title="恢复默认版式（也可双击标题栏）">
+            <span class="bi">⟲</span><span class="bt">复位</span>
+          </button>
+        </div>
+      </div>
+      <div class="tc-body" id="tcBody">
+        <div class="tc-stream" id="tcStream"></div>
+      </div>
+      <div class="tc-input">
+        <textarea id="tcInput" rows="1" placeholder="说说你眼下的处境……（Enter 发送，Shift+Enter 换行）"></textarea>
+        <button type="button" id="tcSend">发送</button>
+      </div>
+        <span class="tc-grip g-n" data-dir="n"></span>
+        <span class="tc-grip g-s" data-dir="s"></span>
+        <span class="tc-grip g-w" data-dir="w"></span>
+        <span class="tc-grip g-e" data-dir="e"></span>
+        <span class="tc-grip g-nw" data-dir="nw"></span>
+        <span class="tc-grip g-ne" data-dir="ne"></span>
+        <span class="tc-grip g-sw" data-dir="sw"></span>
+        <span class="tc-grip g-se" data-dir="se"></span>
+      </div>
+    </div>
+  </section>
+  {# 读屏播报区：逐字输出期间不逐字念，整段出完（或失败）才播一次 #}
+  <div class="sr-live" id="tcLive" aria-live="polite" role="status"></div>
+  <button type="button" class="talk-cfg-fab" id="talkCfgFab" title="模型设置（DeepSeek API Key）">模型设置</button>
+</div>
+
+{# 苏轼专属人物影像：伪满屏——主画面约八成宽、垂直居中，两侧同源模糊补边 #}
+<template id="tcFilmTpl">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/苏轼.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/苏轼.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+{# 杜甫专属人物影像：结构与苏轼一致，同样循环播放 #}
+<template id="tcFilmTplDuFu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/杜甫.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/杜甫.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+{# 以下人员影像结构同苏轼：伪满屏主画面 + 同源模糊补边，循环播放 #}
+<template id="tcFilmTplHuaTuo">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/华佗.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/华佗.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplCurie">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/居里夫人.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/居里夫人.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplKangxi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/康熙.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/康熙.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplNapoleon">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/拿破仑.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/拿破仑.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLibai">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/李白.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/李白.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLinHuiyin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/林徽因.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/林徽因.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplNewton">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/牛顿.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/牛顿.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMichelangelo">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/米开朗基罗.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/米开朗基罗.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLaoShe">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/老舍.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/老舍.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHuaMulan">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/花木兰.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/花木兰.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMusk">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/马斯克.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/马斯克.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLuxun">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/鲁迅.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/鲁迅.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+{# 后续新接入的影像：结构、循环与补边方式同苏轼 #}
+<template id="tcFilmTplBeethoven">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/贝多芬.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/贝多芬.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplCaiWenji">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/蔡文姬.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/蔡文姬.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplCaoCao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/曹操.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/曹操.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplDavinci">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/达芬奇.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/达芬奇.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplVoltaire">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/伏尔泰.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/伏尔泰.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplColumbus">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/哥伦布.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/哥伦布.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLinZexu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/林则徐.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/林则徐.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiQingzhao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/李清照.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/李清照.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLincoln">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/林肯.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/林肯.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplPlato">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/柏拉图.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/柏拉图.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplPeter">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/彼得大帝.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/彼得大帝.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplDingLing">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/丁玲.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/丁玲.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplFeynman">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/费曼.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/费曼.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHemingway">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/海明威.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/海明威.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplYuanLongping">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/袁隆平.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/袁隆平.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhangQian">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/张骞.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/张骞.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhengHe">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/郑和.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/郑和.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhuShuzhen">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/朱淑真.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/朱淑真.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhuYuanzhang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/朱元璋.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/朱元璋.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplQinShiHuang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/秦始皇.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/秦始皇.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplQiuJin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/秋瑾.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/秋瑾.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplQuYuan">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/屈原.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/屈原.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplShangguan">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/上官婉儿.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/上官婉儿.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSimaQian">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/司马迁.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/司马迁.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWangWei">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/王维.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/王维.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWangZhaojun">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/王昭君.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/王昭君.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWuZetian">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/武则天.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/武则天.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplEileenChang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/张爱玲.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/张爱玲.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplYueFei">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/岳飞.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/岳飞.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhugeLiang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/诸葛亮.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/诸葛亮.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplXuanzang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/玄奘.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/玄奘.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBingXin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/冰心.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/冰心.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplCaiLun">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/蔡伦.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/蔡伦.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplDarwin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/达尔文.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/达尔文.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplVanGogh">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/梵高.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/梵高.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplGalileo">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/伽利略.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/伽利略.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplGandhi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/甘地.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/甘地.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHelenKeller">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/海伦·凯勒.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/海伦·凯勒.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiShizhen">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/李时珍.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/李时珍.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiShimin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/李世民.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/李世民.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiangQichao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/梁启超.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/梁启超.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMandela">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/曼德拉.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/曼德拉.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplChurchill">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/丘吉尔.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/丘吉尔.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplShakespeare">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/莎士比亚.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/莎士比亚.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSocrates">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/苏格拉底.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/苏格拉底.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplTuring">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/图灵.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/图灵.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplTolstoy">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/托尔斯泰.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/托尔斯泰.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWangYangming">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/王阳明.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/王阳明.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplVictoria">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/维多利亚女王.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/维多利亚女王.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWenTianxiang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/文天祥.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/文天祥.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplXinQiji">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/辛弃疾.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/辛弃疾.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBaiJuyi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/白居易.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/白居易.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBanChao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/班超.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/班超.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBanGu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/班固.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/班固.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBanZhao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/班昭.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/班昭.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBiSheng">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/毕昇.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/毕昇.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHanWudi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/汉武帝.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/汉武帝.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHuaLuogeng">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/华罗庚.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/华罗庚.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHawking">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/霍金.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/霍金.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiSiguang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/李四光.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/李四光.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLinQiaozhi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/林巧稚.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/林巧稚.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiuBang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/刘邦.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/刘邦.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiuXiu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/刘秀.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/刘秀.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplLiuZongyuan">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/柳宗元.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/柳宗元.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplRoosevelt">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/罗斯福.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/罗斯福.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMagellan">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/麦哲伦.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/麦哲伦.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMeiLanfang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/梅兰芳.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/梅兰芳.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplNanRendong">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/南仁东.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/南仁东.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplOuyangXiu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/欧阳修.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/欧阳修.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplJobs">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/乔布斯.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/乔布斯.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplShenKuo">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/沈括.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/沈括.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplJoanOfArc">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/圣女贞德.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/圣女贞德.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSteveJobs">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/史蒂芬乔布斯.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/史蒂芬乔布斯.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSongYingxing">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/宋应星.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/宋应星.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSuWu">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/苏武.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/苏武.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplSunSimiao">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/孙思邈.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/孙思邈.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplTangYin">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/唐寅.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/唐寅.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplMotherTeresa">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/特蕾莎修女.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/特蕾莎修女.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWangAnshi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/王安石.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/王安石.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWangXizhi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/王羲之.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/王羲之.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplWuDaozi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/吴道子.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/吴道子.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplHippocrates">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/希波克拉底.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/希波克拉底.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplChanel">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/香奈儿.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/香奈儿.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplXieDaoyun">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/谢道韫.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/谢道韫.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplXuGuangqi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/徐光启.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/徐光启.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplXuXiake">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/徐霞客.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/徐霞客.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplAlexander">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/亚历山大大帝.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/亚历山大大帝.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplYangJiang">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/杨绛.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/杨绛.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplCatherineII">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/叶卡捷琳娜二世.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/叶卡捷琳娜二世.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplBattuta">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/伊本・白图泰.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/伊本・白图泰.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplElizabethI">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/伊丽莎白一世.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/伊丽莎白一世.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplVictorHugo">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/雨果.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/雨果.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhangHeng">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/张衡.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/张衡.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhangZhongjing">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/张仲景.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/张仲景.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZhuoWenjun">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/卓文君.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/卓文君.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<template id="tcFilmTplZuChongzhi">
+  <div class="tc-film">
+    <video class="tf-bg" src="{{ url_for('static', filename='video/心声对话/祖冲之.mp4') }}"
+           muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    <div class="tf-stage">
+      <video class="tf-video" src="{{ url_for('static', filename='video/心声对话/祖冲之.mp4') }}"
+             muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+    </div>
+  </div>
+</template>
+
+<div class="talk-modal" id="talkModal" hidden>
+  <div class="tm-box">
+    <div class="tm-head">
+      <b id="tmTitle">观点卡</b>
+      <button type="button" id="tmClose">✕</button>
+    </div>
+    <div class="tm-body" id="tmBody"></div>
+  </div>
+</div>
+
+<div class="talk-modal" id="talkCfgModal" hidden>
+  <div class="tm-box cfg-box">
+    <div class="tm-head">
+      <b>模型设置</b>
+      <button type="button" id="cfgClose">✕</button>
+    </div>
+    <div class="tm-body cfg-body">
+      <div class="cfg-block">
+        <p class="cfg-state">当前用的 Key：<span id="cfgState">—</span></p>
+        <label class="cfg-label" for="cfgVKey">你自己的 DeepSeek API Key</label>
+        <p class="cfg-target">只存在这台浏览器里，发消息时随请求带上；服务器不保存、不写日志。</p>
+        <input id="cfgVKey" type="password" autocomplete="off" spellcheck="false"
+               placeholder="sk-…">
+        <div class="cfg-actions">
+          <button type="button" class="cfg-save" id="cfgVSave">保存到本浏览器</button>
+          <button type="button" class="cfg-clear" id="cfgVClear">清除我的 Key</button>
+        </div>
+        <p class="cfg-msg" id="cfgVMsg"></p>
+        <p class="cfg-target">对话走 DeepSeek 的 OpenAI 兼容接口：api.deepseek.com · deepseek-chat</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset_url('js/dialogue.js') }}"></script>
+{% endblock %}

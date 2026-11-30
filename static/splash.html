@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f3eddf">
+  <title>心迹回声</title>
+  <link rel="icon" type="image/png" href="/static/img/logo/favicon.png">
+  <!-- 标志是首屏主角，提前拉取，减少文字先于图标出现的空档 -->
+  <link rel="preload" as="image" href="/static/img/logo/logo.png" fetchpriority="high">
+  <!-- 提前取回首页与站点样式，启动页退场后首页可以更快落笔 -->
+  <link rel="prefetch" href="/">
+  <link rel="prefetch" href="/static/css/styles.css">
+  <!-- 脚本不可用时不让访客停在原地；from=splash 让首页直接放行，避免循环跳转 -->
+  <noscript><meta http-equiv="refresh" content="2; url=/?from=splash"></noscript>
+  <style>
+    :root {
+      --paper-bg: #f3eddf;
+      --ink: #3f382f;
+      --cinnabar: #a34a3c;
+      --hairline: rgba(91, 68, 43, 0.14);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: var(--paper-bg);
+      /* 与主站一致的纸面质感，避免跳转时底色突然变化 */
+      background-image:
+        radial-gradient(900px 560px at 50% 8%, rgba(255, 255, 255, 0.75), transparent 70%),
+        repeating-linear-gradient(3deg, rgba(89, 65, 38, 0.018) 0 1px, transparent 1px 5px);
+      color: var(--ink);
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- 启动页容器 ---------- */
+    .splash {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      padding-top: max(24px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: opacity, transform;
+    }
+
+    /* 退场：整体淡出并轻微上移，随后由脚本跳转首页 */
+    .splash.is-leaving {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .splash__stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: min(82vw, 420px);
+      text-align: center;
+    }
+
+    /* ---------- 标志与回声波纹 ---------- */
+    .splash__mark {
+      position: relative;
+      width: clamp(92px, 24vw, 148px);
+      aspect-ratio: 1 / 1;
+      opacity: 0;
+      transform: translateY(10px) scale(0.965);
+      animation: mark-in 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) 0.05s forwards;
+    }
+
+    /* 标志背后的静态暖光，让波纹扩散时更有层次 */
+    .splash__mark::before {
+      content: "";
+      position: absolute;
+      inset: -26%;
+      z-index: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(163, 74, 60, 0.12) 0%,
+        rgba(163, 74, 60, 0.06) 48%,
+        transparent 72%);
+      pointer-events: none;
+    }
+
+    .splash__logo {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 50%;
+      filter: drop-shadow(0 12px 28px rgba(78, 58, 33, 0.16));
+    }
+
+    /* 两圈波纹：呼应“回声”，只扩散一轮便停 */
+    .splash__pulse {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border: 1.5px solid rgba(163, 74, 60, 0.4);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      animation: echo-pulse 1.3s cubic-bezier(0.2, 0.6, 0.3, 1) 0.1s 1;
+    }
+
+    .splash__pulse:nth-child(2) {
+      animation-delay: 0.38s;
+    }
+
+    /* ---------- 项目名 ---------- */
+    .splash__title {
+      margin: clamp(26px, 6vh, 40px) 0 0;
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+      font-size: clamp(22px, 5.4vw, 32px);
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      text-indent: 0.34em; /* 抵消字距造成的右侧空档，保持视觉居中 */
+      opacity: 0;
+      animation: text-in 0.55s ease 0.22s forwards;
+    }
+
+    /* ---------- 细进度条 ---------- */
+    .splash__progress {
+      width: clamp(128px, 36vw, 188px);
+      height: 2px;
+      margin-top: clamp(38px, 8vh, 54px);
+      overflow: hidden;
+      background: var(--hairline);
+      border-radius: 999px;
+      opacity: 0;
+      animation: text-in 0.45s ease 0.5s forwards;
+    }
+
+    .splash__bar {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(163, 74, 60, 0.45), var(--cinnabar));
+    }
+
+    /* 仅供读屏，视觉上隐藏 */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes mark-in {
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @keyframes text-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @keyframes echo-pulse {
+      0% {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      16% {
+        opacity: 0.72;
+      }
+      62% {
+        opacity: 0.22;
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.82);
+      }
+    }
+
+    /* ---------- 减少动态：只留淡入淡出 ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      .splash {
+        transition: opacity 0.2s ease;
+      }
+
+      .splash.is-leaving {
+        transform: none;
+      }
+
+      .splash__mark,
+      .splash__title,
+      .splash__progress {
+        animation: fade-in 0.35s ease both;
+        transform: none;
+      }
+
+      .splash__title {
+        animation-delay: 0.1s;
+      }
+
+      .splash__progress {
+        animation-delay: 0.25s;
+      }
+
+      /* 静止降级：波纹不扩散，留下两圈淡淡的重影 */
+      .splash__pulse {
+        animation: none;
+        opacity: 0.3;
+        transform: scale(1.06);
+      }
+
+      .splash__pulse:nth-child(2) {
+        animation: none;
+        opacity: 0.16;
+        transform: scale(1.2);
+      }
+
+      @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="splash" id="splash" aria-label="心迹回声启动页" aria-busy="true">
+    <div class="splash__stage">
+      <div class="splash__mark">
+        <span class="splash__pulse" aria-hidden="true"></span>
+        <span class="splash__pulse" aria-hidden="true"></span>
+        <img class="splash__logo" id="splashLogo"
+             src="/static/img/logo/logo.png" alt="心迹回声"
+             width="778" height="778" decoding="async" fetchpriority="high">
+      </div>
+
+      <h1 class="splash__title">心迹回声</h1>
+
+      <div class="splash__progress" id="splashProgress"
+           role="progressbar" aria-label="页面加载进度"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="splash__bar" id="splashBar"></span>
+      </div>
+
+      <p class="sr-only" id="splashStatus" role="status" aria-live="polite">正在加载页面，请稍候</p>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const splash = document.getElementById('splash');
+      const logo = document.getElementById('splashLogo');
+      const progress = document.getElementById('splashProgress');
+      const bar = document.getElementById('splashBar');
+      const statusText = document.getElementById('splashStatus');
+
+      /* 回到首页并带上标记，首页脚本会清掉参数并放行，避免循环跳转 */
+      const NEXT_URL = '/?from=splash';
+      /* 最短展示约 1 秒，资源慢也最多等 1.2 秒，不为了等 Logo 拖长 */
+      const MIN_VISIBLE_MS = 1000;
+      const MAX_WAIT_MS = 1200;
+      const startedAt = performance.now();
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let progressFrame = 0;
+      let hasLeft = false;
+
+      const renderProgress = (value) => {
+        const percent = Math.max(0, Math.min(100, Math.round(value)));
+        bar.style.width = `${percent}%`;
+        progress.setAttribute('aria-valuenow', String(percent));
+      };
+
+      /* 逐步逼近 88%，真正的 100% 交给资源就绪信号 */
+      const easeProgress = () => {
+        let current = Number(progress.getAttribute('aria-valuenow')) || 0;
+        current += (88 - current) * 0.05;
+        renderProgress(current);
+        progressFrame = requestAnimationFrame(easeProgress);
+      };
+
+      if (reduceMotion) {
+        renderProgress(0);
+      } else {
+        progressFrame = requestAnimationFrame(easeProgress);
+      }
+
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      /* Logo 解码完成 + 页面 load 完成，才算资源就绪 */
+      const logoReady = (logo.decode ? logo.decode() : Promise.resolve()).catch(() => {});
+      const pageReady = document.readyState === 'complete'
+        ? Promise.resolve()
+        : new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
+
+      const leaveSplash = () => {
+        if (hasLeft) return;
+        hasLeft = true;
+
+        if (progressFrame) cancelAnimationFrame(progressFrame);
+        renderProgress(100);
+        statusText.textContent = '加载完成，正在进入首页';
+        splash.setAttribute('aria-busy', 'false');
+        splash.classList.add('is-leaving');
+
+        /* 与 CSS 中的退场时长对齐，动画结束后同标签页跳转，不污染返回历史 */
+        window.setTimeout(() => window.location.replace(NEXT_URL), reduceMotion ? 200 : 230);
+      };
+
+      /* 资源就绪则补足最短展示时间；网络慢时最多等 1.2 秒就放行 */
+      Promise.race([
+        Promise.all([logoReady, pageReady]).then(() =>
+          wait(Math.max(0, MIN_VISIBLE_MS - (performance.now() - startedAt)))
+        ),
+        wait(MAX_WAIT_MS)
+      ]).then(leaveSplash);
+    })();
+  </script>
+</body>
+</html>

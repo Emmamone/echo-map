@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 3D 地图{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset_url('vendor/maplibre/maplibre-gl.css') }}">
+{% endblock %}
+{% block content %}
+<div id="globe" role="application" aria-label="3D 人生地图"></div>
+<div id="globeLoading" class="globe-loading">正在载入…</div>
+
+<aside class="map-dock globe-panel" id="globePanel" aria-label="选择人物">
+  <button type="button" class="map-panel-toggle" id="toggleGlobePanel" aria-label="收起人物面板" aria-expanded="true">
+    <svg class="icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    <svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+  </button>
+  <div class="map-dock-title">
+    <div>
+      <h1>3D 地图<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="操作说明">i</button><span class="info-tip-bubble" role="tooltip">拖动旋转，右键拖动倾斜，滚轮缩放。</span></span></h1>
+    </div>
+    <span class="map-count" id="globeCount">—</span>
+  </div>
+  <label class="map-search">
+    <span>搜索人物</span>
+    <input id="globeSearch" type="search" placeholder="姓名 / 身份 / 关键词" autocomplete="off">
+  </label>
+  <div class="mode-switch" id="globeMode" role="group" aria-label="显示模式">
+    <button type="button" data-mode="vector" class="active">矢量配色</button>
+    <button type="button" data-mode="texture">色彩贴图</button>
+  </div>
+  <div id="globeChips" class="character-list"></div>
+</aside>
+
+<div class="globe-info" id="globeInfo" hidden></div>
+<div class="globe-spot" id="globeSpot" hidden></div>
+
+<div class="globe-actions">
+  <button type="button" id="globeSpin">自动旋转</button>
+  <button type="button" id="globeScope" aria-pressed="false">全部路线</button>
+  <button type="button" id="globeReset">回到全球</button>
+  <a href="/map">平面地图 →</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset_url('vendor/maplibre/maplibre-gl.js') }}"></script>
+<script src="{{ asset_url('js/person-search.js') }}"></script>
+<script src="{{ asset_url('js/globe.js') }}"></script>
+{% endblock %}

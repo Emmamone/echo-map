@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 故事库{% endblock %}
+{% block content %}
+<div class="form-page stories-page">
+  <section class="stories-hero">
+    <h1>故事库</h1>
+    <div class="stories-meta">共 {{ total }} 篇故事 · 欢迎 <a href="{{ url_for('contribute_page') }}">投递你的线索 →</a></div>
+  </section>
+
+  {% if records %}
+  <div class="story-grid">
+    {% for item in records %}
+    <a class="story-card" href="{{ url_for('story_detail', submission_id=item.id) }}">
+      <div class="story-card-top">
+        <span class="story-person">{{ item.person_name }}</span>
+        {% if item.nodes|length > 1 %}
+        <span class="story-nodes-badge">{{ item.nodes|length }} 个节点</span>
+        {% else %}
+        <span class="story-year">{{ item.event_time }}</span>
+        {% endif %}
+      </div>
+      <h2>{{ item.event_title }}</h2>
+      {% if item.nodes|length > 1 %}
+      <p class="story-place story-route">{{ item.nodes|map(attribute='location')|join(' → ') }}</p>
+      <p class="story-year story-span">{{ item.nodes[0].time }} → {{ item.nodes[-1].time }}</p>
+      {% else %}
+      <p class="story-place">{{ item.location }}</p>
+      {% endif %}
+      <p class="story-excerpt">{{ item.summary|truncate(150, True, '…') }}</p>
+      <span class="story-more">阅读全文 <span>→</span></span>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if total_pages > 1 %}
+  <nav class="pagination" aria-label="故事分页">
+    {% if page > 1 %}
+    <a href="{{ url_for('stories_page', page=page-1) }}">← 上一页</a>
+    {% else %}
+    <span class="disabled">← 上一页</span>
+    {% endif %}
+    <span class="page-info">第 {{ page }} / {{ total_pages }} 页 · 共 {{ total }} 篇</span>
+    {% if page < total_pages %}
+    <a href="{{ url_for('stories_page', page=page+1) }}">下一页 →</a>
+    {% else %}
+    <span class="disabled">下一页 →</span>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <div class="admin-empty stories-empty">
+    <span>✎</span>
+    <h2>还没有故事</h2>
+    <a class="primary-btn" href="{{ url_for('contribute_page') }}">提交故事线索 →</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

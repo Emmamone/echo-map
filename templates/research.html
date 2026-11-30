@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 需求调研与采集{% endblock %}
+{% block content %}
+<div id="research">
+  <section class="rs-hero">
+    <h1>人物需求调研与采集</h1>
+    <p class="rs-lead">数据来自公开社交平台的真实讨论与公开资料，每条都留有采集时间、URL、正文与截图。</p>
+  </section>
+
+  <nav class="rs-page-nav" id="rsPageNav" aria-label="页面章节导航">
+    <button class="rs-nav-toggle" type="button" aria-expanded="false" aria-label="展开章节导航">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="rs-page-nav-inner" id="rsPageNavInner">
+      <a href="#rsSecStatus" class="active">状态摘要</a>
+      <a href="#rsSecPlan">分批计划</a>
+      <a href="#rsSecCandidates">人物池与名单由来</a>
+      <a href="#rsSecExclusion">排除名单</a>
+      <a href="#rsSecEvidence">采集留痕</a>
+      <a href="#rsSecShots">截图证据</a>
+      <a href="#rsSecMentions">提及热度</a>
+    </div>
+  </nav>
+
+  <section class="rs-block" id="rsSecStatus">
+    <h2>状态摘要</h2>
+    <div class="rs-stats" id="rsStats"></div>
+    <div class="rs-status-grid" id="rsStatusCards"></div>
+
+    <h3 class="rs-sub">上线核对（可验证定义）</h3>
+    <div class="rs-verify" id="rsVerify"></div>
+  </section>
+
+  <section class="rs-block" id="rsSecPlan">
+    <h2>一、分批上线计划</h2>
+    <p class="rs-note">按人物库实际名单每 5 人一批，序号固定；查不到或标为排除的人物不进批次。</p>
+    <div class="rs-plan-meta" id="rsPlanMeta"></div>
+
+    <h3 class="rs-sub">1. 分批规则</h3>
+    <p class="rs-note">批次编号只是优先级序号：现在 <b id="rsBatchCount">36</b> 批全部已上线，编号不代表这批上线得更早，也不对应具体上线日期。</p>
+    <div class="rs-method">
+      <div class="rs-card">
+        <h3>批次顺序</h3>
+        <p>序号冻结为当前顺序，按已有排期沿用，不再按任何指标重排；后续加入的人物追加到末尾，不改动已有批次。</p>
+      </div>
+      <div class="rs-card">
+        <h3>入批资格</h3>
+        <p>以站点人物库为准：能在库里查到、且候选表状态未标为排除的人物才进批次。
+           候选表有名字但库里没有的，一律不进；排除人物也不进。</p>
+      </div>
+      <div class="rs-card">
+        <h3>状态口径</h3>
+        <p>「已上线」按上方状态摘要里的可验证定义核对：页面能打开、转折故事 ≥2 条、对话能应答。</p>
+      </div>
+      <div class="rs-card">
+        <h3>为什么是 5 人</h3>
+        <p>按每轮评审 5 人的工作量划分。</p>
+      </div>
+    </div>
+
+    <h3 class="rs-sub">2. 批次表</h3>
+    <p class="rs-note" style="margin-top: 8px;">完成条件：该批人物全部能在人物库查到、每人转折故事 ≥2 条、轨迹地点 ≥4 个、对话脚本 ≥2 组。
+      「这批的共性」只取候选表里真实存在的时代、地域、领域相同取值。</p>
+    <div class="rs-table-wrap">
+      <table class="rs-table rs-batch-table" id="rsGroups"></table>
+    </div>
+
+  </section>
+
+  <section class="rs-block" id="rsSecCandidates">
+    <h2>二、人物池与名单由来</h2>
+
+    <h3 class="rs-sub">1. 这份名单是怎么来的</h3>
+    <p class="rs-note">不是一次检索就定下来的。先铺开搜索面，再用内容标准收口，最后得到这份 <b id="rsPoolIntro">187</b> 人的名录。</p>
+    <div class="rs-method">
+      <div class="rs-card">
+        <h3>多渠道检索</h3>
+        <p>调研时走了多条搜索路径：按主题（想和谁对话、最敬佩、最受欢迎）、按领域（文学、思想、科学、艺术、医学、探险、实业等）、
+           按时代与地域分别检索公开页面，尽量覆盖受众面广、活动范围大、公开资料多的名人。</p>
+      </div>
+      <div class="rs-card">
+        <h3>采集方式</h3>
+        <p>Playwright 无头浏览器逐页抓取公开页面正文，并同步截图留痕；
+           每条记录保留采集时间、URL、正文字数与原文链接，可逐条复核。</p>
+      </div>
+      <div class="rs-card">
+        <h3>入选标准</h3>
+        <p>在检索结果的基础上，用三条内容标准收口：人生有清楚的分水岭（讲得出转折故事）、
+           史料足够支撑对话（不会瞎编）、第一人称口吻写得出来（像本人而不是百科）。
+           三条都满足才留在名单里；缺少材料的宁可先不收。</p>
+      </div>
+      <div class="rs-card">
+        <h3>维度覆盖</h3>
+        <p>名单再按时代（古代 / 近代 / 现代）× 地域（国内 / 国外）× 领域 × 性别检查分布，
+           避免一整屏都是同一类人，也避免画像雷同。</p>
+      </div>
+      <div class="rs-card">
+        <h3>为什么要分批</h3>
+        <p>人物全量上线会让页面变慢、对话质量下降。所以先建人物池（当前 <b id="rsPoolSize">187</b> 人，含 <b id="rsExcludedInline">8</b> 位排除人物），
+           再按每批 5 人依次上线；每批上线前补齐转折故事（目标 4～8 个，最低 2 个）。</p>
+      </div>
+    </div>
+
+    <h3 class="rs-sub">2. 人物池（全量）</h3>
+    <div class="rs-filters" id="rsFilters">
+      <button type="button" data-tier="all" class="active">全部</button>
+      <button type="button" data-tier="offline">未上线</button>
+      <button type="button" data-tier="online">已上线</button>
+      <button type="button" data-tier="excluded">排除</button>
+    </div>
+    <div class="rs-table-wrap rs-candidates-scroll">
+      <table class="rs-table" id="rsCandidates"></table>
+    </div>
+
+    <h3 class="rs-sub" id="rsSecExclusion">3. 排除名单</h3>
+    <div class="rs-table-wrap">
+      <table class="rs-table" id="rsExcluded"></table>
+    </div>
+  </section>
+
+  <section class="rs-block" id="rsSecEvidence">
+    <h2>三、采集留痕</h2>
+    <p class="rs-note" id="rsEvidenceNote"></p>
+    <div class="rs-table-wrap">
+      <table class="rs-table" id="rsEvidence"></table>
+    </div>
+  </section>
+
+  <section class="rs-block" id="rsSecShots">
+    <h2>四、截图证据</h2>
+    <p class="rs-note">每张截图对应上方一条采集记录，文件名即编号；点开可看原图。</p>
+    <div class="rs-shots" id="rsShots"></div>
+  </section>
+
+  <section class="rs-block" id="rsSecMentions">
+    <h2>五、语料中的提及热度</h2>
+    <p class="rs-note">这一节统计候选人物在采集语料里被提到的次数。语料范围：2026-11-03 22:30–22:34 采集的 19 个公开页面
+      （17 个抓取成功，2 个失败），正文合计约 6.9 万字，来源以中文平台为主——
+      豆瓣小组 3、网易号 3、中国作家网 2、今日头条 2，另有虎扑步行街、虎扑历史区、半月谈、中国网、橙新闻、
+      文轩网等各 1。统计方式：只数正文里出现的字面人名，同一页面多次出现按次数累计，不做情感或立场判断。
+      图中也包含已被排除的人物（如孙中山），他们只作为热度参照，不进入批次。</p>
+    <div class="rs-bars" id="rsMentions"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset_url('js/research.js') }}"></script>
+{% endblock %}

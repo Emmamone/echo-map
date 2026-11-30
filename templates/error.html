@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · {{ title }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="form-page error-page">
+  <section class="error-card">
+    <span class="error-code">{{ code }}</span>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <div class="error-actions">
+      <a class="secondary-btn" href="/">返回首页</a>
+      <a class="primary-btn" href="{{ url_for('contribute_page') }}">去投稿</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

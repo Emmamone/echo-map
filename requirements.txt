@@ -1,0 +1,6 @@
+flask>=3.0,<4
+python-dotenv>=1.0
+requests>=2.31,<3
+edge-tts>=7.0,<8
+waitress>=3.0; sys_platform == "win32"
+gunicorn>=21.2; sys_platform != "win32"

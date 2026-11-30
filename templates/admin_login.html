@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · 管理员登录{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-deco" aria-hidden="true"></div>
+  <section class="auth-card" aria-labelledby="authTitle">
+    <a class="auth-brand" href="/">
+      <span class="auth-seal">心</span>
+      <span>
+        <b>心迹回声</b>
+        <small>内容工作台</small>
+      </span>
+    </a>
+
+    <h1 id="authTitle">管理员登录</h1>
+
+    {% if error %}<div class="form-alert error" role="alert">{{ error }}</div>{% endif %}
+
+    <form method="post" action="{{ url_for('admin_login') }}" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <label class="field">
+        <span>管理员账号</span>
+        <input name="username" value="{{ username }}" required maxlength="80"
+               autocomplete="username" autofocus>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required maxlength="200"
+               autocomplete="current-password">
+      </label>
+
+      <button type="submit" class="primary-btn auth-submit">登录后台 <span>→</span></button>
+    </form>
+
+    <div class="auth-foot">
+      <a href="/">返回首页</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

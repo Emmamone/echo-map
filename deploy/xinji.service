@@ -1,0 +1,64 @@
+# 心迹回声 · systemd 单元
+#
+# 放置位置：/etc/systemd/system/xinji.service
+#           注意 Windows 上编辑过的文件可能带 CRLF，复制到服务器后先执行：
+#           sudo sed -i 's/\r$//' /etc/systemd/system/xinji.service
+# 启用：    sudo systemctl daemon-reload
+#           sudo systemctl enable --now xinji
+# 查看：    systemctl status xinji
+#           journalctl -u xinji -f
+
+[Unit]
+Description=Xinji Echo Flask site (gunicorn)
+Documentation=file:/opt/xinji/main/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xinji
+Group=xinji
+
+# 项目根目录：main 就在这里，wsgi.py / app.py / static / persona_packs 都在下面
+WorkingDirectory=/opt/xinji/main
+
+# 时区：首页「历史上的今天」按服务器当天日期取，投稿时间也统一用北京时间
+Environment=TZ=Asia/Shanghai
+Environment=PYTHONUNBUFFERED=1
+Environment=LANG=C.UTF-8
+Environment=PYTHONIOENCODING=utf-8
+
+# SECRET_KEY 从这里读：文件内容形如 SECRET_KEY=<随机串>
+# 同文件里还放 DATA_DIR、TRUST_PROXY、ADMIN_PASSWORD_HASH 等，权限设 600、属主 root。
+# 用 EnvironmentFile 而不是把密钥写进本单元，是为了让本文件可以安全地进版本库。
+EnvironmentFile=/etc/xinji/xinji.env
+
+# 2 核 4G：3 个 worker + 每个 4 线程（gthread）。
+# 心声对话一条请求可能占用几十秒，sync 模型下 3 个 worker 很快被占满；
+# gthread 让单 worker 内还能接别的请求，静态资源又已被 Nginx 接走，压力不大。
+# --timeout 与 Nginx 的 proxy_read_timeout 对齐在 200 秒，
+# 比项目里模型客户端的 180 秒多留 20 秒余量。
+ExecStart=/opt/xinji/venv/bin/gunicorn \
+          --bind 127.0.0.1:8000 \
+          --workers 3 \
+          --worker-class gthread \
+          --threads 4 \
+          --timeout 200 \
+          --graceful-timeout 30 \
+          --keep-alive 5 \
+          --access-logfile - \
+          --error-logfile - \
+          wsgi:app
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+KillMode=mixed
+LimitNOFILE=65536
+
+# 基础收敛：不可提权、独立 /tmp。/tmp 不参与业务（TTS 临时文件写在 data/tts_cache）。
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}心迹回声 · {{ record.person_name }} · {{ record.event_title }}{% endblock %}
+{% block head %}
+<meta name="description" content="{{ record.person_name }}在{{ record.event_time }}，{{ record.location }}：{{ record.event_title }}">
+{% endblock %}
+{% block content %}
+<div class="form-page story-page">
+  <article class="story-article">
+    <a class="back-link" href="{{ url_for('stories_page') }}">← 返回故事库</a>
+    <span class="entry-kicker">人生转折故事</span>
+    <h1>{{ record.person_name }}</h1>
+    <h2>{{ record.event_title }}</h2>
+    {% if record.nodes|length > 1 %}
+    <ol class="story-nodes">
+      {% for node in record.nodes %}
+      <li>
+        <span class="story-node-index">{{ loop.index }}</span>
+        <div>
+          <p class="story-node-meta">{{ node.time }} · {{ node.location }}</p>
+          <div class="story-node-body">{{ node.summary }}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="story-article-meta">{{ record.event_time }} · {{ record.location }}</p>
+
+    <div class="story-article-body">{{ record.summary }}</div>
+    {% endif %}
+
+    {% if record.source %}
+    <section class="story-source">
+      <b>参考资料</b>
+      <p>{{ record.source }}</p>
+    </section>
+    {% endif %}
+
+    <footer class="story-article-foot">
+      <a href="{{ url_for('contribute_page') }}">分享你的故事线索 →</a>
+    </footer>
+  </article>
+</div>
+{% endblock %}

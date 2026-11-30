@@ -1,0 +1,23 @@
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 投稿数据与运行期密钥（务必不要提交）
+data/submissions.json
+data/submissions.json.migrated
+data/submissions.db
+data/submissions.db-shm
+data/submissions.db-wal
+data/admin_account.json
+data/admin_initial_password.txt
+data/secret_key
+
+# 心声对话：页面里保存的模型 Key 与云端语音缓存
+data/local/
+data/tts_cache/
+
+# 系统文件
+.DS_Store
+Thumbs.db
